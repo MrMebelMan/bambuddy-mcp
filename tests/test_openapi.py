@@ -90,7 +90,7 @@ class TestResolveSchema:
 class TestBuildInputSchema:
     def test_path_params(self, sample_openapi_spec):
         operation = sample_openapi_spec["paths"]["/api/v1/items/{item_id}"]["get"]
-        schema, query_params = build_input_schema(
+        schema, query_params, _ = build_input_schema(
             "/api/v1/items/{item_id}", "get", operation, sample_openapi_spec
         )
 
@@ -100,7 +100,7 @@ class TestBuildInputSchema:
 
     def test_query_params_tracked(self, sample_openapi_spec):
         operation = sample_openapi_spec["paths"]["/api/v1/items/{item_id}"]["get"]
-        schema, query_params = build_input_schema(
+        _, query_params, _ = build_input_schema(
             "/api/v1/items/{item_id}", "get", operation, sample_openapi_spec
         )
 
@@ -126,11 +126,12 @@ class TestBuildInputSchema:
                 }
             },
         }
-        schema, query_params = build_input_schema("/items", "post", operation, spec)
+        schema, _, body_param = build_input_schema("/items", "post", operation, spec)
 
         assert "name" in schema["properties"]
         assert "count" in schema["properties"]
         assert "name" in schema.get("required", [])
+        assert body_param is None
 
 
 class TestParseOpenapiToTools:

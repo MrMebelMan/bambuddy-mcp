@@ -66,6 +66,9 @@ The server uses the low-level MCP `Server` class (not `FastMCP`) so it can regis
 - Path params are interpolated into the URL
 - Query params (tracked from OpenAPI `in: query`) go as URL params
 - Remaining params go as JSON body for POST/PUT/PATCH
+- A JSON body that is not an object with properties (a list, a scalar, a free-form
+  dict) is exposed as one argument, `body` (the tool's `body_param`), and its value
+  is sent as the whole request body
 - File uploads use multipart/form-data
 - Auth via `X-API-Key` header
 - Image responses (`image/*`) are returned as `ImageContent` with base64 data

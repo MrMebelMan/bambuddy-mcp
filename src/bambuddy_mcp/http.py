@@ -129,10 +129,28 @@ async def execute_api_call(
             for f in files.values():
                 f.close()
     else:
+        body_param = tool_def.get("body_param")
+        if body_param is not None:
+            # The request body is not an object with fields (a list, say), so
+            # it was exposed as one argument: send its value as the body.
+            json_body = body_params.pop(body_param, None)
+            if body_params:
+                unexpected = ", ".join(sorted(body_params))
+                return [
+                    TextContent(
+                        type="text",
+                        text=(
+                            f"Unexpected arguments: {unexpected}. This tool's "
+                            f"request body is passed whole as '{body_param}'."
+                        ),
+                    )
+                ]
+        else:
+            json_body = body_params or None
         response = await client.request(
             method.upper(),
             url,
-            json=body_params or None,
+            json=json_body,
             params=query_params,
             headers=headers,
         )

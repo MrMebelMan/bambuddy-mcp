@@ -59,17 +59,26 @@ def resolve_schema(schema: dict, spec: dict, depth: int = 0) -> dict:
     return result
 
 
+BODY_PARAM = "body"
+
+
 def build_input_schema(
     path: str, method: str, operation: dict, spec: dict
-) -> tuple[dict, set[str]]:
+) -> tuple[dict, set[str], str | None]:
     """Build a JSON Schema for the tool's input from OpenAPI parameters + body.
 
-    Returns (input_schema, query_param_names) so the executor knows which
-    parameters should be sent as query params vs JSON body.
+    Returns (input_schema, query_param_names, body_param) so the executor
+    knows which parameters should be sent as query params vs JSON body.
+
+    A JSON body whose schema is an object with properties is flattened into
+    the tool's arguments. Any other JSON body (a list, a scalar, a free-form
+    object) is exposed as the single argument ``body_param``, whose value is
+    the whole request body; ``body_param`` is None when no body is wrapped.
     """
     properties: dict = {}
     required: list[str] = []
     query_param_names: set[str] = set()
+    body_param: str | None = None
 
     for param in operation.get("parameters", []):
         if param.get("in") == "header":
@@ -95,7 +104,10 @@ def build_input_schema(
                 properties[prop_name] = prop_schema
             required.extend(resolved.get("required", []))
         elif resolved:
-            properties["body"] = resolved
+            properties[BODY_PARAM] = resolved
+            body_param = BODY_PARAM
+            if body.get("required"):
+                required.append(BODY_PARAM)
 
     elif "multipart/form-data" in body_content:
         body_schema = body_content["multipart/form-data"].get("schema", {})
@@ -114,7 +126,7 @@ def build_input_schema(
     input_schema: dict = {"type": "object", "properties": properties}
     if required:
         input_schema["required"] = list(dict.fromkeys(required))
-    return input_schema, query_param_names
+    return input_schema, query_param_names, body_param
 
 
 def build_tool_description(path: str, method: str, operation: dict) -> str:
@@ -151,7 +163,7 @@ def parse_openapi_to_tools(spec: dict) -> list[dict]:
             else:
                 seen_names[name] = 0
 
-            input_schema, query_param_names = build_input_schema(
+            input_schema, query_param_names, body_param = build_input_schema(
                 path, method, operation, spec
             )
 
@@ -161,6 +173,7 @@ def parse_openapi_to_tools(spec: dict) -> list[dict]:
                     "description": build_tool_description(path, method, operation),
                     "input_schema": input_schema,
                     "query_params": query_param_names,
+                    "body_param": body_param,
                     "path": path,
                     "method": method,
                     "tag": operation.get("tags", [""])[0],
