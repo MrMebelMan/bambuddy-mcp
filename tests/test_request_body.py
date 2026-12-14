@@ -66,6 +66,28 @@ def tools() -> dict:
                     required=False,
                 )
             },
+            # A DELETE that takes a JSON body, plus a query parameter.
+            "/api/v1/printers/{printer_id}/profiles": {
+                "delete": {
+                    **_json_op(
+                        "drop_api_v1_printers__printer_id__profiles_delete",
+                        {"$ref": "#/components/schemas/Drop"},
+                    ),
+                    "parameters": [
+                        {
+                            "name": "printer_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "integer"},
+                        },
+                        {
+                            "name": "force",
+                            "in": "query",
+                            "schema": {"type": "boolean"},
+                        },
+                    ],
+                }
+            },
             # A model body, flattened into arguments; one field is named body.
             "/api/v1/printers/{printer_id}/note": {
                 "post": _json_op(
@@ -76,6 +98,11 @@ def tools() -> dict:
         },
         "components": {
             "schemas": {
+                "Drop": {
+                    "type": "object",
+                    "properties": {"slot_id": {"type": "integer"}},
+                    "required": ["slot_id"],
+                },
                 "Note": {
                     "type": "object",
                     "properties": {
@@ -83,7 +110,7 @@ def tools() -> dict:
                         "body": {"type": "string"},
                     },
                     "required": ["title"],
-                }
+                },
             }
         },
     }
@@ -176,3 +203,16 @@ class TestWrappedBodySent:
             "POST",
         )
         assert sent == {"title": "t", "body": "text"}
+
+
+class TestDeleteWithBody:
+    @respx.mock
+    async def test_delete_body_sent_as_json(self, config, tools):
+        _, sent = await _sent_body(
+            config,
+            tools["drop"],
+            {"printer_id": 1, "slot_id": 3, "force": True},
+            "DELETE",
+        )
+        assert sent == {"slot_id": 3}
+        assert respx.calls[0].request.url.params["force"] == "true"

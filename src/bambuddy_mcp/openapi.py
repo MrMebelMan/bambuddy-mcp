@@ -177,6 +177,8 @@ def parse_openapi_to_tools(spec: dict) -> list[dict]:
                     "path": path,
                     "method": method,
                     "tag": operation.get("tags", [""])[0],
+                    "has_json_body": "application/json"
+                    in operation.get("requestBody", {}).get("content", {}),
                     "has_file_upload": "multipart/form-data"
                     in operation.get("requestBody", {}).get("content", {}),
                 }

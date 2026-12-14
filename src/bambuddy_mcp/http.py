@@ -102,7 +102,7 @@ async def execute_api_call(
         k: v for k, v in remaining_args.items() if k not in query_param_names
     }
 
-    if method in ("get", "delete"):
+    if method == "get" or (method == "delete" and not tool_def.get("has_json_body")):
         response = await client.request(
             method.upper(), url, params=remaining_args, headers=headers
         )
